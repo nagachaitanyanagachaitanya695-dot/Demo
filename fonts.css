@@ -1,0 +1,19 @@
+@font-face{font-family:"Wish Serif";src:url("fonts/noto-serif.woff2") format("woff2");font-weight:600;font-display:block;unicode-range:U+20-7E,U+E1,U+E4-E5,U+E7,U+E9,U+EB,U+F0-F1,U+F9-FA,U+FD,U+103,U+10D,U+119,U+12B,U+131,U+15B,U+160-161,U+165,U+173,U+2BB,U+39A,U+3AC,U+3AE,U+3B1,U+3B9,U+3BB,U+3BD,U+3BF,U+3C1,U+3C7,U+417,U+41D,U+421,U+427,U+430,U+432-435,U+438,U+43A,U+43C-43E,U+440-442,U+44B,U+45B,U+1EDB,U+1EEB}
+@font-face{font-family:"Wish Serif";src:url("fonts/noto-serif-devanagari.woff2") format("woff2");font-weight:600;font-display:block;unicode-range:U+915,U+91A-91B,U+928,U+92C-930,U+932,U+935-938,U+93E,U+940-941,U+947,U+94D}
+@font-face{font-family:"Wish Serif";src:url("fonts/noto-serif-jp.woff2") format("woff2");font-weight:600;font-display:block;unicode-range:U+3046,U+304A,U+3051,U+3057,U+3066-3068,U+307E,U+3081,U+660E}
+@font-face{font-family:"Wish Serif";src:url("fonts/noto-naskh-arabic.woff2") format("woff2");font-weight:600;font-display:block;unicode-range:U+627-629,U+62C,U+62F,U+631,U+633,U+639,U+644-646,U+648,U+64A,U+6A9,U+6CC}
+@font-face{font-family:"Wish Serif";src:url("fonts/noto-serif-telugu.woff2") format("woff2");font-weight:600;font-display:block;unicode-range:U+C02,U+C15,U+C24,U+C28,U+C2D,U+C30,U+C32,U+C35-C38,U+C3E,U+C41-C42,U+C4D}
+@font-face{font-family:"Wish Serif";src:url("fonts/noto-serif-sc.woff2") format("woff2");font-weight:600;font-display:block;unicode-range:U+4E50,U+5E74,U+5FEB,U+65B0}
+@font-face{font-family:"Wish Serif";src:url("fonts/noto-serif-kr.woff2") format("woff2");font-weight:600;font-display:block;unicode-range:U+B9CE,U+BC1B,U+BCF5,U+C0C8,U+C138,U+C694,U+C73C,U+C774,U+D574}
+@font-face{font-family:"Wish Serif";src:url("fonts/noto-serif-tamil.woff2") format("woff2");font-weight:600;font-display:block;unicode-range:U+B95,U+B9F,U+BA3-BA4,U+BAA,U+BB3-BB5,U+BBE,U+BC1,U+BCD}
+@font-face{font-family:"Wish Serif";src:url("fonts/noto-serif-bengali.woff2") format("woff2");font-weight:600;font-display:block;unicode-range:U+9A8,U+9AC-9AD,U+9B0,U+9B6-9B7,U+9C1,U+9CD}
+@font-face{font-family:"Wish Serif";src:url("fonts/noto-serif-hebrew.woff2") format("woff2");font-weight:600;font-display:block;unicode-range:U+5D1,U+5D4-5D5,U+5D8,U+5E0,U+5E9}
+@font-face{font-family:"Wish Serif";src:url("fonts/noto-serif-thai.woff2") format("woff2");font-weight:600;font-display:block;unicode-range:U+E14,U+E1B,U+E21,U+E27,U+E2A-E2B,U+E31,U+E35,U+E43,U+E48}
+@font-face{font-family:"Wish Serif";src:url("fonts/noto-serif-georgian.woff2") format("woff2");font-weight:600;font-display:block;unicode-range:U+10D0,U+10D2,U+10D4-10D5,U+10D8,U+10DA,U+10DD,U+10E1,U+10EA,U+10EC,U+10EE}
+@font-face{font-family:"Wish Serif";src:url("fonts/noto-serif-armenian.woff2") format("woff2");font-weight:600;font-display:block;unicode-range:U+546-547,U+54F,U+561,U+56B,U+570,U+576,U+578,U+57E,U+580}
+@font-face{font-family:"Wish Serif";src:url("fonts/noto-serif-gujarati.woff2") format("woff2");font-weight:600;font-display:block;unicode-range:U+A82,U+AA4,U+AA6,U+AA8,U+AAD,U+AB0,U+AB5,U+AB7,U+ABE-ABF,U+AC2,U+ACD}
+@font-face{font-family:"Wish Serif";src:url("fonts/noto-serif-kannada.woff2") format("woff2");font-weight:600;font-display:block;unicode-range:U+C97,U+CA6,U+CAD,U+CAF-CB0,U+CB3,U+CB5-CB9,U+CBE,U+CC1,U+CCA,U+CCD}
+@font-face{font-family:"Wish Serif";src:url("fonts/noto-serif-malayalam.woff2") format("woff2");font-weight:600;font-display:block;unicode-range:U+D02,U+D15,U+D24,U+D2A,U+D30,U+D35-D36,U+D38,U+D3E,U+D41,U+D4D,U+D7E}
+@font-face{font-family:"Inter";src:url("fonts/inter-700.woff2") format("woff2");font-weight:700;font-display:block}
+@font-face{font-family:"Inter Digits";src:url("fonts/inter-800-digits.woff2") format("woff2");font-weight:800;font-display:block}
+@font-face{font-family:"JetBrains Mono";src:url("fonts/jetbrains-mono-500.woff2") format("woff2");font-weight:500;font-display:block}
