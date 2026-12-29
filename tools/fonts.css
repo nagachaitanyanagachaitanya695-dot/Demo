@@ -14,6 +14,6 @@
 @font-face{font-family:"Wish Serif";src:url("fonts/noto-serif-gujarati.woff2") format("woff2");font-weight:600;font-display:block;unicode-range:U+A82,U+AA4,U+AA6,U+AA8,U+AAD,U+AB0,U+AB5,U+AB7,U+ABE-ABF,U+AC2,U+ACD}
 @font-face{font-family:"Wish Serif";src:url("fonts/noto-serif-kannada.woff2") format("woff2");font-weight:600;font-display:block;unicode-range:U+C97,U+CA6,U+CAD,U+CAF-CB0,U+CB3,U+CB5-CB9,U+CBE,U+CC1,U+CCA,U+CCD}
 @font-face{font-family:"Wish Serif";src:url("fonts/noto-serif-malayalam.woff2") format("woff2");font-weight:600;font-display:block;unicode-range:U+D02,U+D15,U+D24,U+D2A,U+D30,U+D35-D36,U+D38,U+D3E,U+D41,U+D4D,U+D7E}
-@font-face{font-family:"Inter";src:url("fonts/inter-700.woff2") format("woff2");font-weight:700;font-display:block}
-@font-face{font-family:"Inter Digits";src:url("fonts/inter-800-digits.woff2") format("woff2");font-weight:800;font-display:block}
-@font-face{font-family:"JetBrains Mono";src:url("fonts/jetbrains-mono-500.woff2") format("woff2");font-weight:500;font-display:block}
+@font-face{font-family:"Inter";src:url("../assets/inter-700.woff2") format("woff2");font-weight:700;font-display:block}
+@font-face{font-family:"Inter Digits";src:url("../assets/inter-800-digits.woff2") format("woff2");font-weight:800;font-display:block}
+@font-face{font-family:"JetBrains Mono";src:url("../assets/jetbrains-mono-500.woff2") format("woff2");font-weight:500;font-display:block}

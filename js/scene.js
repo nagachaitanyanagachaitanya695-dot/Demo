@@ -1,6 +1,5 @@
 import * as SH from './shaders.js';
-import { WISHES } from './wishes.js';
-import { buildAtlas, buildArt, artShape, buildCity, LINE } from './textures.js';
+import { loadAtlas, buildArt, artShape, buildCity, LINE } from './textures.js';
 import { T, BURSTS, SHELLS, LOOP, PALETTE, MOON_WORDS, BURST_WORDS, FINAL_WORDS, TOTAL, encore, clamp, smooth, rng } from './timeline.js';
 
 const SCRIPTED = BURSTS.length, GUEST = SCRIPTED + SHELLS.length, EXTRA = SH.NB - GUEST, TYPED = 7;
@@ -9,7 +8,8 @@ const TYPE_LEN = [0.50, 0.42, 0.34, 0.32, 0.31, 0.30, 0.30], TYPE_GAP = 0.07;
 const typeStart = TYPE_LEN.map((_, i) => T.type + TYPE_LEN.slice(0, i).reduce((a, b) => a + b + TYPE_GAP, 0));
 
 export class Scene {
-  constructor(el) {
+  static async open(el) { return new Scene(el, await loadAtlas()); }
+  constructor(el, atlas) {
     const gl = el.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('WebGL 2 is not available');
     this.el = el; this.gl = gl; this.quality = 1; this.extra = 0;
@@ -21,9 +21,8 @@ export class Scene {
       down: p(SH.FULL_VS, SH.DOWN_FS), up: p(SH.FULL_VS, SH.UP_FS), out: p(SH.FULL_VS, SH.OUT_FS),
     };
     this.empty = gl.createVertexArray();
-    const atlas = buildAtlas(gl.getParameter(gl.MAX_TEXTURE_SIZE));
-    this.words = atlas.words;
-    this.atlas = this.texture(atlas.canvas, gl.R8, gl.RED, true);
+    this.sheet = atlas; this.words = atlas.words;
+    this.atlas = this.texture(atlas.img, gl.R8, gl.RED, true);
     this.buildMoon(); this.buildWords(); this.buildStreaks();
     this.bursts = new Float32Array(SH.NB * 4); this.colors = new Float32Array(SH.NB * 4);
   }
@@ -201,8 +200,8 @@ export class Scene {
     const gl = this.gl, dpr = Math.min(window.devicePixelRatio || 1, 2);
     [this.digitTex, this.titleTex, this.cityTex].forEach((t) => t && gl.deleteTexture(t));
     const em = clamp(dh / 21, 4.6, 22), fine = (width) => Math.min(dpr * 3, 4096 / width); // three times sharper than the screen, for zooming in
-    this.digitTex = this.texture(buildArt(['2027'], 'digits', dw, dh, em, fine(dw)), gl.RGBA8, gl.RGBA, true);
-    this.titleTex = this.texture(buildArt(lines, 'title', tw, th, em * 0.86, fine(tw)), gl.RGBA8, gl.RGBA, true);
+    this.digitTex = this.texture(buildArt(this.sheet, ['2027'], 'digits', dw, dh, em, fine(dw)), gl.RGBA8, gl.RGBA, true);
+    this.titleTex = this.texture(buildArt(this.sheet, lines, 'title', tw, th, em * 0.86, fine(tw)), gl.RGBA8, gl.RGBA, true);
     this.cityTex = this.texture(buildCity(w, L.cityH, dpr), gl.RGBA8, gl.RGBA, true);
     this.resize();
   }

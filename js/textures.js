@@ -1,53 +1,18 @@
 import { WISHES } from './wishes.js';
+import { SIZE, PLACES } from './words.js';
 import { rng, clamp } from './timeline.js';
+import sheet from '../assets/words.webp';
 
 export const LINE = 1.72; // height of one row of the moon, in em
 const PAD = 0.18;         // breathing room each side of a wish, in em
 
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.ceil(w), height: Math.ceil(h) });
-const serif = (px) => `600 ${px}px "Wish Serif", "Noto Serif", serif`;
 
-// All 60 wishes drawn once, white on black; every word on screen samples this.
-export function buildAtlas(maxSize) {
-  const W = Math.min(4096, maxSize), H = W / 2;
-  const measure = canvas(8, 8).getContext('2d');
-  let px = 100, items;
-  for (; px > 24; px -= 4) {
-    measure.font = serif(px);
-    const rowH = Math.ceil(px * LINE) + 4;
-    let x = 2, y = 2;
-    items = WISHES.map(({ text, rtl }) => {
-      measure.direction = rtl ? 'rtl' : 'ltr';
-      const tw = measure.measureText(text).width, w = Math.ceil(tw + 2 * PAD * px);
-      if (x + w + 4 > W) { x = 2; y += rowH; }
-      const it = { x, y, w, h: rowH - 4, tw };
-      x += w + 4;
-      return it;
-    });
-    if (y + rowH < H) break;
-  }
-  const c = canvas(W, H), g = c.getContext('2d');
-  g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-  g.fillStyle = '#fff'; g.font = serif(px); g.textBaseline = 'alphabetic';
-  const seg = 'Segmenter' in Intl ? new Intl.Segmenter() : null;
-  const words = WISHES.map((wish, i) => {
-    const it = items[i];
-    g.direction = wish.rtl ? 'rtl' : 'ltr';
-    g.textAlign = wish.rtl ? 'right' : 'left';
-    g.fillText(wish.text, wish.rtl ? it.x + it.w - PAD * px : it.x + PAD * px, it.y + px * 1.18);
-    // where the typing cursor stops, as fractions of the box
-    const stops = [];
-    if (i < 7) {
-      let s = '';
-      for (const ch of seg ? [...seg.segment(wish.text)].map((p) => p.segment) : wish.text) {
-        s += ch;
-        stops.push((g.measureText(s).width + PAD * px) / it.w);
-      }
-      stops[stops.length - 1] = 1;
-    }
-    return { rect: [it.x / W, it.y / H, it.w / W, it.h / H], w: it.w / px, h: it.h / px, stops, rtl: wish.rtl };
-  });
-  return { canvas: c, words };
+// All 60 wishes, white on black, in one small picture; every word on screen samples this.
+export async function loadAtlas() {
+  const img = new Image(); img.src = sheet; await img.decode();
+  const words = PLACES.map(([x, y, w, h, px, stops = []], i) => ({ box: [x, y, w, h], px, rect: [x / SIZE[0], y / SIZE[1], w / SIZE[0], h / SIZE[1]], w: w / px, h: h / px, stops, rtl: !!WISHES[i].rtl }));
+  return { img, words };
 }
 
 // Big lettering cut out of rows of small wishes: "2027" and "Happy New Year".
@@ -62,7 +27,7 @@ function ink(g, lines, face) {
 export function artShape(lines, face) { const g = canvas(8, 8).getContext('2d'); g.textAlign = 'center'; const b = ink(g, lines, face); return b.h / b.w; }
 
 // Red = the words, green = the letters themselves. em is the size of the small wishes in CSS pixels.
-export function buildArt(lines, face, w, h, em, scale) {
+export function buildArt({ img, words }, lines, face, w, h, em, scale) {
   const W = Math.round(w * scale), H = Math.round(h * scale);
   const mask = canvas(W, H), m = mask.getContext('2d');
   m.textAlign = 'center';
@@ -74,14 +39,15 @@ export function buildArt(lines, face, w, h, em, scale) {
 
   const text = canvas(W, H), t = text.getContext('2d'), r = rng(2027);
   em *= scale; const lead = em * 1.22;
-  t.font = serif(em); t.fillStyle = '#f00'; t.textBaseline = 'middle';
+  t.fillRect(0, 0, W, H); t.globalCompositeOperation = 'lighter'; t.imageSmoothingQuality = 'high';
   for (let y = lead * 0.4; y < H + lead; y += lead) {
     for (let x = -r() * em * 6; x < W;) {
-      const s = WISHES[Math.floor(r() * WISHES.length)].text;
-      t.fillText(s, x, y);
-      x += t.measureText(s).width + em * 0.45;
+      const { box, w: bw, h: bh } = words[Math.floor(r() * words.length)];
+      t.drawImage(img, ...box, x - PAD * em, y - 0.86 * em, bw * em, bh * em);
+      x += (bw - 2 * PAD + 0.45) * em;
     }
   }
+  t.globalCompositeOperation = 'multiply'; t.fillStyle = '#f00'; t.fillRect(0, 0, W, H);
   t.globalCompositeOperation = 'destination-in'; t.drawImage(mask, 0, 0);
   const out = canvas(W, H), o = out.getContext('2d');
   o.fillStyle = '#000'; o.fillRect(0, 0, W, H);

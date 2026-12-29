@@ -1,9 +1,9 @@
-import { Scene } from './scene.js';
-import { WISHES } from './wishes.js';
 import { CODE, T, clamp, smooth } from './timeline.js';
 import { Zoom } from './zoom.js';
 
-const $ = (s) => document.querySelector(s);
+const engine = import('./scene.js').then(({ Scene }) => Scene.open($('#sky'))); // the 3D part comes separately, so the page itself shows at once
+engine.catch(() => {});
+function $(s) { return document.querySelector(s); }
 const root = document.documentElement, canvas = $('#sky'), caret = $('#caret'), panel = $('#panel'), intro = $('.intro'), hint = $('#zoom');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const seek = new URLSearchParams(location.search).get('t'); // ?t=9.5 shows that second as a still
@@ -94,14 +94,18 @@ $('#replay').addEventListener('click', () => { t = 0; zoom.reset(true); scene.cl
 
 function start() { last = performance.now(); raf = requestAnimationFrame(frame); }
 
+// Coming back with the browser's Back button continues where the visitor left.
+function comeBack() { const [nav] = performance.getEntriesByType('navigation'); return nav?.type === 'back_forward' ? Math.min(+recall('t') || 0, T.hold + 1.1) : 0; }
+function recall(k, v) { try { return v === undefined ? sessionStorage.getItem(k) : sessionStorage.setItem(k, v); } catch { return null; } }
+addEventListener('pagehide', () => recall('t', t.toFixed(2)));
+
 async function boot() {
-  const sample = WISHES.map((w) => w.text).join('');
   await Promise.all([
-    document.fonts.load('600 40px "Wish Serif"', sample), document.fonts.load('800 40px "Inter Digits"', '2027'),
+    document.fonts.load('800 40px "Inter Digits"', '2027'),
     document.fonts.load('700 40px Inter', 'Happy'), document.fonts.load('500 14px "JetBrains Mono"', 'for'),
   ]).catch(() => {});
-  scene = new Scene(canvas); scene.calm = calm.matches;
-  t = seek !== null ? parseFloat(seek) || 0 : calm.matches ? T.hold + 1.1 : 0; // reduced motion opens on the finished picture
+  scene = await engine; scene.calm = calm.matches;
+  t = seek !== null ? parseFloat(seek) || 0 : calm.matches ? T.hold + 1.1 : comeBack(); // reduced motion opens on the finished picture
   onResize();
   if (seek === null) scene.warm();
   if (t) paint();
@@ -110,5 +114,7 @@ async function boot() {
   if (seek === null && !calm.matches) start();
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); cancelAnimationFrame(raf); raf = 0; });
   canvas.addEventListener('webglcontextrestored', () => location.reload());
+  // One anonymous tick per visit: no cookie, no address kept. Left out when no database is connected.
+  if (COUNT_VISITS && !recall('seen')) { recall('seen', 1); navigator.sendBeacon('/api/visit'); }
 }
 boot().catch((err) => { console.error(err); root.classList.add('fallback'); });

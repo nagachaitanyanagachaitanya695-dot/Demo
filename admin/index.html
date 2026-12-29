@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#01020a">
+<title>KNC room</title>
+<!-- build -->
+</head>
+<body>
+<form id="door" hidden>
+  <h1>KNC room</h1>
+  <label>ID <input name="user" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+  <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+  <button>Sign in</button>
+  <p class="say" role="alert"></p>
+</form>
+
+<main id="room" hidden>
+  <header><h1>KNC room</h1><button id="leave" type="button">Sign out</button></header>
+  <p id="nodb" hidden>No database is connected yet, so there is nothing to look up. Connect one in Vercel under Storage, then deploy again.</p>
+  <nav id="ready" aria-label="Ready-made questions"></nav>
+  <form id="ask">
+    <label for="sql">SQL, read only</label>
+    <textarea id="sql" rows="5" spellcheck="false" autocapitalize="none" autocorrect="off"></textarea>
+    <div><button>Run</button><p class="say" role="status"></p></div>
+  </form>
+  <div id="grid" role="table" tabindex="0" aria-label="Result" hidden><div id="names" role="row"></div><div id="rows" role="rowgroup"></div></div>
+</main>
+</body>
+</html>

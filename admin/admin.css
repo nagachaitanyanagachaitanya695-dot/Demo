@@ -1,0 +1,31 @@
+@font-face{font-family:Inter;src:url("../assets/inter-700.woff2") format("woff2");font-weight:700;font-display:swap}
+:root{--night:#01020a;--deep:#0a0d1f;--ink:#fff;--gold:#ffd36e;--line:#8d97c4;--row:36px;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+body{min-height:100dvh;background:var(--night);color:var(--ink);font:500 16px/1.45 system-ui,sans-serif;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+h1{font:700 22px/1.2 Inter,system-ui,sans-serif;letter-spacing:-.02em}
+input,textarea,button{font:inherit;color:inherit;border-radius:8px;border:1px solid var(--line);background:var(--deep)}
+input{display:block;width:100%;height:48px;padding:0 12px;margin-top:4px}
+textarea{display:block;width:100%;padding:10px 12px;margin-top:4px;resize:vertical;font:500 16px/1.5 ui-monospace,Menlo,Consolas,monospace}
+button{min-height:44px;padding:0 16px;cursor:pointer}
+button:hover{border-color:var(--gold)}
+form button{background:var(--gold);border-color:var(--gold);color:#130d00;font-weight:700}
+button:disabled{opacity:.6;cursor:progress}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#door{max-width:340px;margin:14vh auto 0;display:grid;gap:16px}
+.say{min-height:1.45em}
+.bad{color:#ffb3b3}
+#room{max-width:1100px;margin:auto;display:grid;gap:16px}
+header{display:flex;justify-content:space-between;align-items:center}
+#nodb{padding:12px 14px;border:1px solid var(--gold);border-radius:8px}
+#ready{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+#ready button{flex:none}
+#ask{display:grid;gap:10px}
+#ask div{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+#grid{height:min(58dvh,640px);overflow:auto;border:1px solid var(--line);border-radius:8px;contain:strict;overscroll-behavior:contain;font-variant-numeric:tabular-nums}
+#names{position:sticky;top:0;z-index:1;background:#1b2145;font-weight:700}
+#names,.r{display:grid;height:var(--row);min-width:100%;width:max-content}
+#names span,.r span{padding:0 12px;line-height:var(--row);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rows{position:relative}
+.r{position:absolute;left:0;top:0;border-bottom:1px solid #2a315c}
+.null{color:#c3c9e6;font-style:italic}

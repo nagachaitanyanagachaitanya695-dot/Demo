@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/tools/fonts.css">
+<script type="module">
+// Draws the 60 wishes once with the real fonts and hands back a picture plus where each wish sits.
+// The page then needs one small image instead of seventeen language fonts.
+import { WISHES } from '/js/wishes.js';
+const LINE = 1.72, PAD = 0.18, BIG = 92, SMALL = 46, W = 2048;
+const font = (px) => `600 ${px}px "Wish Serif", serif`;
+window.make = async () => {
+  await document.fonts.load(font(40), WISHES.map((w) => w.text).join(''));
+  await document.fonts.load('800 40px "Inter Digits"', '2027'); await document.fonts.load('700 40px Inter', 'Happy');
+  const c = document.createElement('canvas'); let g = c.getContext('2d'); c.width = c.height = 8;
+  let x = 2, y = 2, row = 0;
+  const place = WISHES.map(({ text, rtl }, i) => {
+    const px = i < 7 ? BIG : SMALL, h = Math.ceil(px * LINE); g.font = font(px); g.direction = rtl ? 'rtl' : 'ltr';
+    const w = Math.ceil(g.measureText(text).width + 2 * PAD * px);
+    if (x + w + 4 > W || (row && h > row)) { x = 2; y += row + 4; row = 0; } else if (row && h < row) { x = 2; y += row + 4; row = 0; }
+    row = Math.max(row, h); const it = { x, y, w, h, px }; x += w + 4; return it;
+  });
+  const H = Math.ceil((y + row + 4) / 4) * 4;
+  c.width = W; c.height = H; g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; g.textBaseline = 'alphabetic';
+  const seg = new Intl.Segmenter();
+  const words = WISHES.map((wish, i) => {
+    const it = place[i], { px } = it; g.font = font(px); g.direction = wish.rtl ? 'rtl' : 'ltr'; g.textAlign = wish.rtl ? 'right' : 'left';
+    g.fillText(wish.text, wish.rtl ? it.x + it.w - PAD * px : it.x + PAD * px, it.y + px * 1.18);
+    const stops = [];
+    if (i < 7) { let s = ''; for (const p of seg.segment(wish.text)) { s += p.segment; stops.push(+((g.measureText(s).width + PAD * px) / it.w).toFixed(4)); } stops[stops.length - 1] = 1; }
+    return { box: [it.x, it.y, it.w, it.h], px, stops, rtl: !!wish.rtl };
+  });
+  return { png: c.toDataURL('image/png'), size: [W, H], words };
+};
+</script>
