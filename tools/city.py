@@ -1,5 +1,6 @@
-# A harbour city at night, modelled and lit in Blender (Cycles). Usage: city.py <pass> <width> <samples> <out>
+# A harbour city at night, modelled and lit in Blender (Cycles).
 # Usage: python city.py <base|left|mid|right|mist> <width> <samples> <out.exr>, with the bpy package installed
+import bpy, bmesh, math, random, sys
 from mathutils import Vector
 PASS, W, SPP, OUT = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
 random.seed(2027); R = random.random
