@@ -1,7 +1,8 @@
 import { CODE, T, clamp, smooth } from './timeline.js';
 import { Zoom } from './zoom.js';
 
-const engine = import('./scene.js').then(({ Scene }) => Scene.open($('#sky'))); // the 3D part comes separately, so the page itself shows at once
+const preview = new URLSearchParams(location.search).get('look') === 'new'; // the next look, shown only by its own link
+const engine = import('./scene.js').then(async ({ Scene }) => (preview ? (await import('./harbor.js')).harbor(Scene) : Scene).open($('#sky'))); // the 3D part comes separately, so the page itself shows at once
 engine.catch(() => {});
 function $(s) { return document.querySelector(s); }
 const root = document.documentElement, canvas = $('#sky'), caret = $('#caret'), panel = $('#panel'), intro = $('.intro'), hint = $('#zoom');

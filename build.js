@@ -21,7 +21,7 @@ const entry = (src) => find((_, o) => o.entryPoint === src);
 const head = `<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="${entry('style.css')}">
 <link rel="modulepreload" href="${entry('js/scene.js')}">
-<link rel="preload" href="${find((p) => p.endsWith('.webp'))}" as="image" type="image/webp">
+<link rel="preload" href="${find((p) => /\/words-[^/]+\.webp$/.test(p))}" as="image" type="image/webp">
 <script type="module" src="${entry('js/main.js')}"></script>`;
 await writeFile(`${out}/index.html`, (await readFile('index.html', 'utf8')).replace('<!-- build -->', head));
 for (const f of ['favicon.svg', 'og.jpg']) await copyFile(f, `${out}/${f}`);

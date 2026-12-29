@@ -8,7 +8,7 @@ const TYPE_LEN = [0.50, 0.42, 0.34, 0.32, 0.31, 0.30, 0.30], TYPE_GAP = 0.07;
 const typeStart = TYPE_LEN.map((_, i) => T.type + TYPE_LEN.slice(0, i).reduce((a, b) => a + b + TYPE_GAP, 0));
 
 export class Scene {
-  static async open(el) { return new Scene(el, await loadAtlas()); }
+  static async open(el) { return new this(el, await loadAtlas()); }
   constructor(el, atlas) {
     const gl = el.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('WebGL 2 is not available');
@@ -20,6 +20,7 @@ export class Scene {
       streak: p(SH.STREAK_VS, SH.STREAK_FS), digits: p(SH.DIGITS_VS, SH.DIGITS_FS), city: p(SH.CITY_VS, SH.CITY_FS),
       down: p(SH.FULL_VS, SH.DOWN_FS), up: p(SH.FULL_VS, SH.UP_FS), out: p(SH.FULL_VS, SH.OUT_FS),
     };
+    this.dress?.();
     this.empty = gl.createVertexArray();
     this.sheet = atlas; this.words = atlas.words;
     this.atlas = this.texture(atlas.img, gl.R8, gl.RED, true);
@@ -174,10 +175,8 @@ export class Scene {
     L.typeZ = Math.min((w * 0.86) / 11.2, h * 0.075, 74, (panelTop - top) / (TYPED * LINE + 0.4)); // px per em while typing
     L.typeY = (top + panelTop) / 2;
 
-    L.hz = Math.round(foot - clamp(h * 0.055, 12, 60));
     L.unit = clamp(Math.min(w * 1.15, h * 0.62), 220, 900);
-    L.cityH = Math.min(wide < 1 ? h * 0.165 : h * 0.21, L.hz * 0.34);
-    L.roof = L.hz - L.cityH * 0.72;
+    this.ground(L, w, h, foot, wide);
     L.sky0 = h * 0.02; L.sky = L.roof - L.sky0;
     L.R = Math.min(w * 0.275, L.sky * 0.31);
     L.spread = Math.min(w * 0.47, L.R * 4.2);
@@ -202,9 +201,18 @@ export class Scene {
     const em = clamp(dh / 21, 4.6, 22), fine = (width) => Math.min(dpr * 3, 4096 / width); // three times sharper than the screen, for zooming in
     this.digitTex = this.texture(buildArt(this.sheet, ['2027'], 'digits', dw, dh, em, fine(dw)), gl.RGBA8, gl.RGBA, true);
     this.titleTex = this.texture(buildArt(this.sheet, lines, 'title', tw, th, em * 0.86, fine(tw)), gl.RGBA8, gl.RGBA, true);
-    this.cityTex = this.texture(buildCity(w, L.cityH, dpr), gl.RGBA8, gl.RGBA, true);
+    this.buildTown(w, L.cityH, dpr);
     this.resize();
   }
+  // the lie of the land: waterline, height of the city, rooftops
+  ground(L, w, h, foot, wide) {
+    L.hz = Math.round(foot - clamp(h * 0.055, 12, 60));
+    L.cityH = Math.min(wide < 1 ? h * 0.165 : h * 0.21, L.hz * 0.34);
+    L.roof = L.hz - L.cityH * 0.72;
+  }
+  buildTown(w, h, dpr) { this.cityTex = this.texture(buildCity(w, h, dpr), this.gl.RGBA8, this.gl.RGBA, true); }
+  paintSky(f) { const u = f.use(this.p.sky); f.tex(0, this.glow.t, u.u_glow); this.gl.uniform1f(u.u_sky, this.L.unit); this.gl.uniform1f(u.u_redGlow, f.party); f.full(); }
+  paintCity(f) { const u = f.use(this.p.city), L = this.L; f.tex(0, this.cityTex, u.u_tex); this.gl.uniform4f(u.u_rect, 0, f.hz - L.cityH, f.w, L.cityH); this.gl.uniform1f(u.u_lit, f.party); f.quad(); }
   clearGuests() { for (let i = GUEST; i < SH.NB; i++) this.bursts[i * 4 + 3] = 0; }
   // Sharp enough for a phone, but never more pixels than a laptop's graphics can fill at full speed.
   dpr() { const { w, h } = this.view; return Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(3.0e6 / (w * h))); }
@@ -310,14 +318,15 @@ export class Scene {
     const full = () => { gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); };
     const into = (o) => { gl.bindFramebuffer(gl.FRAMEBUFFER, o ? o.f : null); gl.viewport(0, 0, o ? o.w : this.el.width, o ? o.h : this.el.height); };
 
-    const [scene, ...chain] = this.targets;
+    const [scene, ...chain] = this.targets, f = { t, w, h, hz, party, amb, cityIn, use, tex, quad, full, into };
     into(this.glow); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     if (t > T.explode) { use(this.p.glow); quad(SH.NB * 3); }
 
+    this.before?.(f);
     into(scene); gl.disable(gl.BLEND);
     { const s = this.el.width / w, k = zoom.k; gl.viewport(Math.round(zoom.x * s), Math.round((h - h * k - zoom.y) * s), Math.round(w * k * s), Math.round(h * k * s)); } // zooming redraws everything larger, so it stays sharp
-    let u = use(this.p.sky); tex(0, this.glow.t, u.u_glow); gl.uniform1f(u.u_sky, L.unit); gl.uniform1f(u.u_redGlow, party); full();
+    let u; this.paintSky(f);
 
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     if (t > T.explode - 1) { u = use(this.p.streak); gl.uniform1f(u.u_spread, L.spread); quads(this.streak); }
@@ -333,7 +342,7 @@ export class Scene {
       const form = clamp((t - T.final - at) / 1.25);
       if (form > 0) { u = use(this.p.digits); tex(0, art, u.u_tex); gl.uniform4fv(u.u_rect, rect); gl.uniform1f(u.u_form, 1 - Math.pow(1 - form, 2.2)); quad(); }
     }
-    if (cityIn > 0) { u = use(this.p.city); tex(0, this.cityTex, u.u_tex); gl.uniform4f(u.u_rect, 0, hz - L.cityH, w, L.cityH); gl.uniform1f(u.u_lit, party); quad(); }
+    if (cityIn > 0) this.paintCity(f);
 
     // bloom
     gl.disable(gl.BLEND);

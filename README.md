@@ -15,6 +15,7 @@ HTML, CSS and WebGL 2, bundled by esbuild. Node 22 or newer.
 | `js/shaders.js` | the shaders |
 | `js/textures.js` | the word sheet, the "Happy New Year" and 2027 lettering, the skyline |
 | `js/zoom.js` | pinch, double-tap, scroll and drag |
+| `js/harbor.js`, `js/harbor-shaders.js`, `assets/harbor*.webp` | the next look, only loaded by `?look=new`; the city is rendered in Blender by `tools/city.py` |
 | `js/words.js`, `assets/words.webp` | the 60 wishes as one picture, made by `tools/words.html` |
 | `build.js`, `vercel.json` | the build; security headers and caching |
 | `api/`, `server/` | visit counter, health check, admin sign-in and SQL; database pool, retries, migrations |
