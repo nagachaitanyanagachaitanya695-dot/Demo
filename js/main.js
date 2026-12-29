@@ -1,9 +1,10 @@
 import { Scene } from './scene.js';
 import { WISHES } from './wishes.js';
 import { CODE, T, clamp, smooth } from './timeline.js';
+import { Zoom } from './zoom.js';
 
 const $ = (s) => document.querySelector(s);
-const root = document.documentElement, canvas = $('#sky'), caret = $('#caret'), panel = $('#panel'), intro = $('.intro'), outro = $('.outro');
+const root = document.documentElement, canvas = $('#sky'), caret = $('#caret'), panel = $('#panel'), intro = $('.intro'), hint = $('#zoom');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const seek = new URLSearchParams(location.search).get('t'); // ?t=9.5 shows that second as a still
 
@@ -31,7 +32,7 @@ function drawPanel(t, { langs, n }) {
 let scene, t = 0, last = 0, raf = 0;
 function frame(now) {
   const dt = Math.min(Math.max(now - last, 0) / 1000, 0.1); last = now;
-  t += dt;
+  t += dt; zoom.step(dt);
   paint(); watchSpeed(dt);
   raf = requestAnimationFrame(frame);
 }
@@ -42,18 +43,19 @@ function put(el, name, value) {
   if (held.get(key) !== value) { held.set(key, value); el.style[name] = value; }
 }
 function paint() {
-  const c = scene.render(t);
+  const c = scene.render(t, zoom);
   put(caret, 'opacity', c ? (c.a * (Math.sin(t * 9) > -0.6 ? 1 : 0.25)).toFixed(2) : '0');
   if (c) { put(caret, 'height', `${c.h.toFixed(1)}px`); put(caret, 'transform', `translate(${c.x.toFixed(1)}px,${(c.y - c.h / 2).toFixed(1)}px)`); }
 
   // the code runs, then it and the title leave the sky to the fireworks
-  const go = smooth(T.clear, T.clear + 0.4, t), end = smooth(T.final + 0.35, T.final + 1.0, t);
+  const go = smooth(T.clear, T.clear + 0.4, t);
   if (go < 1) drawPanel(t, scene.counts(t));
   put(panel, 'opacity', (1 - go).toFixed(3)); put(panel, 'visibility', go < 1 ? 'visible' : 'hidden');
   put(panel, 'transform', `translate(-50%,${(go * go * 90).toFixed(2)}%)`);
   put(intro, 'opacity', (1 - clamp(go * 1.4)).toFixed(3)); put(intro, 'transform', `translateY(${(-go * 40).toFixed(1)}px)`);
-  put(outro, 'opacity', end.toFixed(3)); put(outro, 'transform', `scale(${(1.14 - 0.14 * end).toFixed(4)})`);
-  root.classList.toggle('open', t >= T.hold);
+  zoom.on = t >= T.hold; root.classList.toggle('open', zoom.on);
+  const say = zoom.to.k > 1.2 ? 'Zoom out' : 'Zoom in, it’s all wishes';
+  if (hint.textContent !== say) hint.textContent = say;
 }
 
 // Lower the render resolution a step whenever the device can't keep up.
@@ -70,7 +72,8 @@ function watchSpeed(dt) {
 function measure() {
   const w = innerWidth, h = canvas.clientHeight || innerHeight;
   const title = $('#title');
-  scene.layout({ w, h, top: title.offsetTop + title.offsetHeight, panelTop: panel.offsetTop, foot: $('footer').offsetTop });
+  scene.layout({ w, h, top: title.offsetTop + title.offsetHeight, panelTop: panel.offsetTop, foot: $('footer').offsetTop, edge: title.offsetTop });
+  zoom.size(w, h);
 }
 let size = '';
 function onResize() {
@@ -84,9 +87,10 @@ function launch(x, y) {
   scene.launch(x, y, t);
   if (!raf) start();
 }
-canvas.addEventListener('pointerdown', (e) => launch(e.clientX, e.clientY));
+const zoom = new Zoom(canvas, launch);
+hint.addEventListener('click', () => { const [x, y, w, h] = scene.L.digits; zoom.to.k > 1.2 ? zoom.reset() : zoom.look(x + w * 0.36, y + h / 2, 3.4); });
 $('#more').addEventListener('click', () => { const { w } = scene.view, { spread, sky } = scene.L; for (let i = 0; i < 3; i++) setTimeout(() => launch(w / 2 + (Math.random() * 0.5 + i * 0.75 - 1) * spread, sky * (0.12 + Math.random() * 0.7)), i * 140); });
-$('#replay').addEventListener('click', () => { t = 0; scene.clearGuests(); if (!raf) start(); });
+$('#replay').addEventListener('click', () => { t = 0; zoom.reset(true); scene.clearGuests(); if (!raf) start(); });
 
 function start() { last = performance.now(); raf = requestAnimationFrame(frame); }
 

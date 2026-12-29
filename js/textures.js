@@ -50,22 +50,30 @@ export function buildAtlas(maxSize) {
   return { canvas: c, words };
 }
 
-// "2027" cut out of rows of small wishes. Red = the words, green = the numeral itself.
-export function buildDigits(w, h, dpr) {
-  const W = Math.round(w * dpr), H = Math.round(h * dpr);
+// Big lettering cut out of rows of small wishes: "2027" and "Happy New Year".
+export const FACE = { digits: '800 100px "Inter Digits", Inter, sans-serif', title: '700 100px Inter, sans-serif' };
+const LEAD = 0.93, FAT = 0.035; // line spacing and extra weight for the title, in em
+function ink(g, lines, face) {
+  g.font = FACE[face];
+  const m = lines.map((l) => g.measureText(l)), n = lines.length - 1, fat = face === 'title' ? FAT * 100 : 0;
+  const left = Math.max(...m.map((b) => b.actualBoundingBoxLeft)), right = Math.max(...m.map((b) => b.actualBoundingBoxRight));
+  return { left, up: m[0].actualBoundingBoxAscent + fat / 2, w: left + right + fat, h: m[0].actualBoundingBoxAscent + m[n].actualBoundingBoxDescent + n * LEAD * 100 + fat, fat };
+}
+export function artShape(lines, face) { const g = canvas(8, 8).getContext('2d'); g.textAlign = 'center'; const b = ink(g, lines, face); return b.h / b.w; }
+
+// Red = the words, green = the letters themselves. em is the size of the small wishes in CSS pixels.
+export function buildArt(lines, face, w, h, em, scale) {
+  const W = Math.round(w * scale), H = Math.round(h * scale);
   const mask = canvas(W, H), m = mask.getContext('2d');
-  let px = H;
-  m.font = `800 ${px}px "Inter Digits", Inter, sans-serif`;
-  const box = m.measureText('2027');
-  const inkW = box.actualBoundingBoxLeft + box.actualBoundingBoxRight, inkH = box.actualBoundingBoxAscent + box.actualBoundingBoxDescent;
-  px *= Math.min(W / inkW, H / inkH) * 0.985;
-  m.font = `800 ${px}px "Inter Digits", Inter, sans-serif`;
-  const b = m.measureText('2027');
-  m.fillStyle = '#fff';
-  m.fillText('2027', (W - b.actualBoundingBoxRight + b.actualBoundingBoxLeft) / 2, (H + b.actualBoundingBoxAscent - b.actualBoundingBoxDescent) / 2);
+  m.textAlign = 'center';
+  const b = ink(m, lines, face), k = Math.min(W / b.w, H / b.h) * 0.97;
+  m.fillStyle = m.strokeStyle = '#fff'; m.lineJoin = 'round'; m.lineWidth = b.fat;
+  m.setTransform(k, 0, 0, k, W / 2, (H - b.h * k) / 2);
+  lines.forEach((l, i) => { const y = b.up + i * LEAD * 100; m.fillText(l, 0, y); if (b.fat) m.strokeText(l, 0, y); });
+  m.setTransform(1, 0, 0, 1, 0, 0);
 
   const text = canvas(W, H), t = text.getContext('2d'), r = rng(2027);
-  const em = clamp(H / 21, 5 * Math.min(dpr, 1.5), 22 * dpr), lead = em * 1.22;
+  em *= scale; const lead = em * 1.22;
   t.font = serif(em); t.fillStyle = '#f00'; t.textBaseline = 'middle';
   for (let y = lead * 0.4; y < H + lead; y += lead) {
     for (let x = -r() * em * 6; x < W;) {
@@ -80,6 +88,7 @@ export function buildDigits(w, h, dpr) {
   m.globalCompositeOperation = 'source-in'; m.fillStyle = '#0f0'; m.fillRect(0, 0, W, H);
   o.globalCompositeOperation = 'lighter';
   o.drawImage(text, 0, 0); o.drawImage(mask, 0, 0);
+  if (face === 'title') { m.fillStyle = '#6a0000'; m.fillRect(0, 0, W, H); o.drawImage(mask, 0, 0); } // thin strokes hold few words, so they glow a little themselves
   return out;
 }
 

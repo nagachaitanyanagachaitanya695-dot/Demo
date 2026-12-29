@@ -256,7 +256,7 @@ void main(){
   float k=1.-u_form, cx=u_rect.x+u_rect.z*.5;
   float x=cx+(v_p.x-cx)/mix(1.,.35,k*k);
   vec2 m=vec2(0.);
-  if(k<.004){ m=texture(u_tex,(v_p-u_rect.xy)/u_rect.zw).rg; }
+  if(k<.004){ vec2 uv=(v_p-u_rect.xy)/u_rect.zw, in2=step(abs(uv-.5),vec2(.5)); m=texture(u_tex,uv).rg*in2.x*in2.y; }
   else { float w=u_rect.z*.34*k*k; for(int i=0;i<24;i++){ float f=(float(i)+.5)/24.-.5; m+=tap(x+f*w,v_p.y);} m/=24.; }
   float v=clamp((v_p.y-u_rect.y)/u_rect.w,0.,1.);
   vec3 gold=mix(vec3(1.,.78,.44),vec3(1.,.58,.22),v);

@@ -1,6 +1,6 @@
 import * as SH from './shaders.js';
 import { WISHES } from './wishes.js';
-import { buildAtlas, buildDigits, buildCity, LINE } from './textures.js';
+import { buildAtlas, buildArt, artShape, buildCity, LINE } from './textures.js';
 import { T, BURSTS, SHELLS, LOOP, PALETTE, MOON_WORDS, BURST_WORDS, FINAL_WORDS, TOTAL, encore, clamp, smooth, rng } from './timeline.js';
 
 const SCRIPTED = BURSTS.length, GUEST = SCRIPTED + SHELLS.length, EXTRA = SH.NB - GUEST, TYPED = 7;
@@ -169,7 +169,7 @@ export class Scene {
   // ----- layout: everything is measured in CSS pixels -----
   // Two pictures share the screen: the typing sits between the title and the code,
   // then both leave and the party gets everything down to the water.
-  layout({ w, h, top, panelTop, foot }) {
+  layout({ w, h, top, panelTop, foot, edge }) {
     this.view = { w, h, top, panelTop };
     const L = (this.L = {}), wide = w / h;
     L.typeZ = Math.min((w * 0.86) / 11.2, h * 0.075, 74, (panelTop - top) / (TYPED * LINE + 0.4)); // px per em while typing
@@ -185,8 +185,12 @@ export class Scene {
     L.moonR = Math.min(w * 0.205, L.sky * 0.25);
     const at = (b) => [w / 2 + b.x * L.spread * (wide < 1 ? 0.86 : 1), L.sky0 + L.sky * b.y];
     L.at = at;
-    const room = L.roof - top, dh = Math.min((w * 0.93) / 3.32, room * 0.62), dw = dh * 3.32;
-    L.digits = [(w - dw) / 2, top + room * 0.44 - dh / 2, dw, dh];
+    // "Happy New Year" over "2027", both cut from wishes: two lines on a tall screen, one on a wide one
+    const lines = wide < 1 ? ['Happy', 'New Year'] : ['Happy New Year'], shape = artShape(lines, 'title');
+    const room = L.roof - edge, th = Math.min(w * (wide < 1 ? 0.80 : 0.62) * shape, room * (wide < 1 ? 0.27 : 0.21)), tw = th / shape;
+    L.title = [(w - tw) / 2, edge, tw, th];
+    const under = edge + th + room * 0.045, left = L.roof - under, dh = Math.min((w * 0.93) / 3.32, left * 0.72), dw = dh * 3.32;
+    L.digits = [(w - dw) / 2, under + (left - dh) * (wide < 1 ? 0.24 : 0.30), dw, dh];
     BURSTS.forEach((b, i) => {
       this.bursts.set([...at(b), T.explode + b.at, L.R * b.r], i * 4);
       this.colors.set([...b.c, b.heart ? 1 : 0], i * 4);
@@ -195,8 +199,10 @@ export class Scene {
     this.bursts[(SCRIPTED - 1) * 4 + 1] = L.digits[1] + dh / 2;
     this.clearGuests();
     const gl = this.gl, dpr = Math.min(window.devicePixelRatio || 1, 2);
-    [this.digitTex, this.cityTex].forEach((t) => t && gl.deleteTexture(t));
-    this.digitTex = this.texture(buildDigits(dw, dh, dpr), gl.RGBA8, gl.RGBA, true);
+    [this.digitTex, this.titleTex, this.cityTex].forEach((t) => t && gl.deleteTexture(t));
+    const em = clamp(dh / 21, 4.6, 22), fine = (width) => Math.min(dpr * 3, 4096 / width); // three times sharper than the screen, for zooming in
+    this.digitTex = this.texture(buildArt(['2027'], 'digits', dw, dh, em, fine(dw)), gl.RGBA8, gl.RGBA, true);
+    this.titleTex = this.texture(buildArt(lines, 'title', tw, th, em * 0.86, fine(tw)), gl.RGBA8, gl.RGBA, true);
     this.cityTex = this.texture(buildCity(w, L.cityH, dpr), gl.RGBA8, gl.RGBA, true);
     this.resize();
   }
@@ -251,7 +257,7 @@ export class Scene {
   }
 
   // ----- one frame -----
-  render(t) {
+  render(t, zoom = { k: 1, x: 0, y: 0 }) {
     const gl = this.gl, { w, h, top } = this.view, L = this.L;
     this.schedule(t);
     // typing
@@ -311,6 +317,7 @@ export class Scene {
     if (t > T.explode) { use(this.p.glow); quad(SH.NB * 3); }
 
     into(scene); gl.disable(gl.BLEND);
+    { const s = this.el.width / w, k = zoom.k; gl.viewport(Math.round(zoom.x * s), Math.round((h - h * k - zoom.y) * s), Math.round(w * k * s), Math.round(h * k * s)); } // zooming redraws everything larger, so it stays sharp
     let u = use(this.p.sky); tex(0, this.glow.t, u.u_glow); gl.uniform1f(u.u_sky, L.unit); gl.uniform1f(u.u_redGlow, party); full();
 
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
@@ -323,8 +330,10 @@ export class Scene {
     }
     if (t > T.explode) { u = use(this.p.word); tex(0, this.atlas, u.u_atlas); quads(this.word); }
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    const form = clamp((t - T.final - 0.12) / 1.25);
-    if (form > 0) { u = use(this.p.digits); tex(0, this.digitTex, u.u_tex); gl.uniform4fv(u.u_rect, L.digits); gl.uniform1f(u.u_form, 1 - Math.pow(1 - form, 2.2)); quad(); }
+    for (const [rect, art, at] of [[L.digits, this.digitTex, 0.12], [L.title, this.titleTex, 0.55]]) {
+      const form = clamp((t - T.final - at) / 1.25);
+      if (form > 0) { u = use(this.p.digits); tex(0, art, u.u_tex); gl.uniform4fv(u.u_rect, rect); gl.uniform1f(u.u_form, 1 - Math.pow(1 - form, 2.2)); quad(); }
+    }
     if (cityIn > 0) { u = use(this.p.city); tex(0, this.cityTex, u.u_tex); gl.uniform4f(u.u_rect, 0, hz - L.cityH, w, L.cityH); gl.uniform1f(u.u_lit, party); quad(); }
 
     // bloom
@@ -336,7 +345,9 @@ export class Scene {
 
     gl.disable(gl.BLEND); into(null);
     u = use(this.p.out); tex(0, scene.t, u.u_scene); tex(1, chain[0].t, u.u_bloom); gl.uniform1f(u.u_fade, smooth(0, 0.25, t));
-    gl.uniform3f(u.u_cam, punch * L.unit * 0.010 * Math.sin(t * 53), punch * L.unit * 0.010 * Math.cos(t * 41), 1 + 0.045 * punch); gl.uniform4fv(u.u_ring, ring); full();
+    gl.uniform3f(u.u_cam, punch * L.unit * 0.010 * Math.sin(t * 53), punch * L.unit * 0.010 * Math.cos(t * 41), 1 + 0.045 * punch); gl.uniform4fv(u.u_ring, ring);
+    if (zoom.k > 1.001) { gl.uniform1f(u.u_hz, hz * zoom.k + zoom.y); gl.uniform1f(u.u_unit, L.unit * zoom.k); gl.uniform4f(u.u_ring, 0, 0, 0, 0); }
+    full();
     gl.activeTexture(gl.TEXTURE0);
 
     // the caret is drawn by the page, on top of the canvas

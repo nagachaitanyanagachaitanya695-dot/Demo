@@ -12,7 +12,8 @@ Plain HTML, CSS and WebGL 2. There is no build step: serve the folder with any s
 | `js/timeline.js` | timings (`T`), firework positions and colours (`BURSTS`, `SHELLS`), the code panel's lines (`CODE`) |
 | `js/scene.js` | layout and drawing |
 | `js/shaders.js` | the shaders |
-| `js/textures.js` | the word sheet, the 2027 numerals and the skyline |
+| `js/textures.js` | the word sheet, the "Happy New Year" and 2027 lettering, the skyline |
+| `js/zoom.js` | pinch, double-tap, scroll and drag |
 
 Add `?t=9.2` to the address to freeze the show at that second.
 
