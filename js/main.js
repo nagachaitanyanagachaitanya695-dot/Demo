@@ -1,9 +1,9 @@
 import { Scene } from './scene.js';
 import { WISHES } from './wishes.js';
-import { CODE, T, TOTAL, smooth } from './timeline.js';
+import { CODE, T, clamp, smooth } from './timeline.js';
 
 const $ = (s) => document.querySelector(s);
-const root = document.documentElement, canvas = $('#sky'), caret = $('#caret');
+const root = document.documentElement, canvas = $('#sky'), caret = $('#caret'), panel = $('#panel'), intro = $('.intro'), outro = $('.outro');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const seek = new URLSearchParams(location.search).get('t'); // ?t=9.5 shows that second as a still
 
@@ -30,33 +30,47 @@ function drawPanel(t, { langs, n }) {
 // ----- page state -----
 let scene, t = 0, last = 0, raf = 0;
 function frame(now) {
-  const dt = Math.min((now - last) / 1000 || 0, 0.05); last = now;
-  if (seek === null && !calm.matches) t += dt; else if (playing) t += dt;
+  const dt = Math.min(Math.max(now - last, 0) / 1000, 0.1); last = now;
+  t += dt;
   paint(); watchSpeed(dt);
   raf = requestAnimationFrame(frame);
 }
-let playing = false;
+// Touch the page only when a value really changed, so the browser has nothing to redo between frames.
+const held = new Map();
+function put(el, name, value) {
+  const key = name + (el.id || el.className);
+  if (held.get(key) !== value) { held.set(key, value); el.style[name] = value; }
+}
 function paint() {
   const c = scene.render(t);
-  if (c) { caret.style.cssText = `opacity:${c.a * (Math.sin(t * 9) > -0.6 ? 1 : 0.25)};height:${c.h}px;transform:translate(${c.x}px,${c.y - c.h / 2}px)`; }
-  else caret.style.opacity = 0;
-  drawPanel(t, scene.counts(t));
-  root.style.setProperty('--intro', 1 - smooth(T.final - 0.75, T.final - 0.15, t));
-  root.style.setProperty('--outro', smooth(T.final + 0.45, T.final + 1.25, t));
+  put(caret, 'opacity', c ? (c.a * (Math.sin(t * 9) > -0.6 ? 1 : 0.25)).toFixed(2) : '0');
+  if (c) { put(caret, 'height', `${c.h.toFixed(1)}px`); put(caret, 'transform', `translate(${c.x.toFixed(1)}px,${(c.y - c.h / 2).toFixed(1)}px)`); }
+
+  // the code runs, then it and the title leave the sky to the fireworks
+  const go = smooth(T.clear, T.clear + 0.4, t), end = smooth(T.final + 0.35, T.final + 1.0, t);
+  if (go < 1) drawPanel(t, scene.counts(t));
+  put(panel, 'opacity', (1 - go).toFixed(3)); put(panel, 'visibility', go < 1 ? 'visible' : 'hidden');
+  put(panel, 'transform', `translate(-50%,${(go * go * 90).toFixed(2)}%)`);
+  put(intro, 'opacity', (1 - clamp(go * 1.4)).toFixed(3)); put(intro, 'transform', `translateY(${(-go * 40).toFixed(1)}px)`);
+  put(outro, 'opacity', end.toFixed(3)); put(outro, 'transform', `scale(${(1.14 - 0.14 * end).toFixed(4)})`);
   root.classList.toggle('open', t >= T.hold);
 }
 
-// Drop the render resolution a step if the device can't keep up.
-let slow = 0, seen = 0;
+// Lower the render resolution a step whenever the device can't keep up.
+// Phones saving battery cap every page at 30 a second; that shows from the first frames and is left alone.
+const first = [];
+let avg = 16, seen = 0, limit = 0;
 function watchSpeed(dt) {
-  if (++seen < 40 || document.hidden || scene.quality <= 0.5) return;
-  slow = slow * 0.95 + (dt > 0.040 ? 0.05 : 0); // under 25 fps; phones saving battery cap at 30 and are fine
-  if (slow > 0.6) { scene.setQuality(Math.max(0.5, scene.quality - 0.2)); slow = 0; seen = 0; }
+  if (document.hidden || dt >= 0.1) return;
+  if (!limit) { first.push(dt * 1000); if (first.length === 40) { avg = first.sort((a, b) => a - b)[20]; limit = avg > 29 ? 42 : 21; } return; }
+  avg += (dt * 1000 - avg) * 0.07;
+  if (++seen > 24 && avg > limit && scene.quality > 0.45) { scene.setQuality(Math.max(0.45, scene.quality * 0.84)); seen = 0; avg = limit * 0.8; }
 }
 
 function measure() {
   const w = innerWidth, h = canvas.clientHeight || innerHeight;
-  scene.layout({ w, h, top: $('#title').getBoundingClientRect().bottom, panelTop: $('#panel').getBoundingClientRect().top });
+  const title = $('#title');
+  scene.layout({ w, h, top: title.offsetTop + title.offsetHeight, panelTop: panel.offsetTop, foot: $('footer').offsetTop });
 }
 let size = '';
 function onResize() {
@@ -66,13 +80,13 @@ function onResize() {
 }
 
 function launch(x, y) {
-  if (!scene || t < T.hold) return;
+  if (!scene || t < T.explode) return;
   scene.launch(x, y, t);
-  if (!raf) { playing = true; start(); }
+  if (!raf) start();
 }
 canvas.addEventListener('pointerdown', (e) => launch(e.clientX, e.clientY));
-$('#more').addEventListener('click', () => { const { w } = scene.view, { spread, sky } = scene.L; launch(w / 2 + (Math.random() * 2 - 1) * spread, scene.view.top + sky * (0.15 + Math.random() * 0.7)); });
-$('#replay').addEventListener('click', () => { t = 0; playing = true; for (let i = 0; i < 6; i++) scene.bursts[(14 + i) * 4 + 3] = 0; if (!raf) start(); });
+$('#more').addEventListener('click', () => { const { w } = scene.view, { spread, sky } = scene.L; for (let i = 0; i < 3; i++) setTimeout(() => launch(w / 2 + (Math.random() * 0.5 + i * 0.75 - 1) * spread, sky * (0.12 + Math.random() * 0.7)), i * 140); });
+$('#replay').addEventListener('click', () => { t = 0; scene.clearGuests(); if (!raf) start(); });
 
 function start() { last = performance.now(); raf = requestAnimationFrame(frame); }
 
@@ -82,13 +96,15 @@ async function boot() {
     document.fonts.load('600 40px "Wish Serif"', sample), document.fonts.load('800 40px "Inter Digits"', '2027'),
     document.fonts.load('700 40px Inter', 'Happy'), document.fonts.load('500 14px "JetBrains Mono"', 'for'),
   ]).catch(() => {});
-  scene = new Scene(canvas);
+  scene = new Scene(canvas); scene.calm = calm.matches;
   t = seek !== null ? parseFloat(seek) || 0 : calm.matches ? T.hold + 1.1 : 0; // reduced motion opens on the finished picture
   onResize();
+  if (seek === null) scene.warm();
+  if (t) paint();
   addEventListener('resize', onResize);
   root.classList.add('ready');
   if (seek === null && !calm.matches) start();
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); cancelAnimationFrame(raf); raf = 0; });
   canvas.addEventListener('webglcontextrestored', () => location.reload());
 }
-boot().catch((err) => { console.error(err); root.classList.add('fallback'); drawPanel(T.hold, { langs: 60, n: TOTAL }); });
+boot().catch((err) => { console.error(err); root.classList.add('fallback'); });

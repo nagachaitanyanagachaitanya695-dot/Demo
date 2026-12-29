@@ -1,7 +1,7 @@
 // Every moving thing is a closed-form function of u_time, so the whole show
 // can be replayed or sought to any second without simulating the frames before.
 
-export const NB = 20; // 14 scripted bursts (0-13) + 6 the visitor can launch
+export const NB = 50; // 14 fireworks made of wishes (0-13), 30 made of light (14-43), 6 for the visitor (44-49)
 
 const HEAD = `#version 300 es
 precision highp float;
@@ -32,7 +32,7 @@ void main(){ vec2 p=vec2((gl_VertexID<<1)&2, gl_VertexID&2); v_uv=p; gl_Position
 // ---------- sky ----------
 export const SKY_FS = `${HEAD}
 in vec2 v_uv; out vec4 o;
-uniform vec2 u_res; uniform float u_time, u_hz, u_sky, u_redGlow; uniform vec3 u_amb;
+uniform vec2 u_res; uniform float u_time, u_hz, u_sky, u_redGlow; uniform vec3 u_amb; uniform sampler2D u_glow;
 ${NOISE}
 void main(){
   vec2 p=vec2(v_uv.x, 1.-v_uv.y)*u_res;
@@ -44,14 +44,15 @@ void main(){
   float star=step(.72,r)*exp(-dot(sp,sp)*900.)*(.25+.75*h21(id+5.))*(.7+.3*sin(u_time*1.7+r*90.));
   c+=star*vec3(.55,.6,.8)*(1.-h*.7);
   // light from the fireworks caught in the haze above the city
-  float low=smoothstep(.35,1.,h);
-  float cloud=fbm(vec2(p.x/u_sky*2.3+u_time*.03, p.y/u_sky*3.-u_time*.02));
+  float low=smoothstep(.35,1.,h), cloud=0.;
+  if(low>0.&&u_redGlow>0.) cloud=fbm(vec2(p.x/u_sky*2.3+u_time*.03, p.y/u_sky*3.-u_time*.02));
   c+=u_redGlow*vec3(.195,.013,.034)*low*low*(.25+.95*smoothstep(.1,.95,cloud));
   c+=u_amb*(.022+.085*low*cloud);
+  c+=texture(u_glow,v_uv).rgb;
   o=vec4(c,1.);
 }`;
 
-// ---------- burst flash, halo and smoke ----------
+// ---------- burst flash, halo and smoke: soft shapes, so they are drawn at a quarter of the size ----------
 export const GLOW_VS = `${VS_COMMON}
 out vec2 v_q; out vec3 v_c; flat out int v_l; out float v_s;
 void main(){
@@ -60,8 +61,10 @@ void main(){
   float tau=u_time-u_b[b].z, R=u_b[b].w;
   if(tau<0.||tau>4.2||R<=0.){ gl_Position=GONE; return; }
   vec3 col=u_bc[b].rgb; float s,a; vec2 off=vec2(0.);
-  if(l==0){ s=R*(.42+.25*tau); a=2.6*exp(-tau*5.5)*smoothstep(0.,.05,tau); col=mix(vec3(1.,.93,.82),col,.25); }
-  else if(l==1){ s=R*1.9; a=.34*exp(-tau*1.7)*smoothstep(0.,.12,tau); }
+  bool light=b>13&&b<44;                 // shells of light: many at once, so keep them cheap
+  if(light&&(l==2||tau>2.4)){ gl_Position=GONE; return; }
+  if(l==0){ s=R*((b==0?.9:.42)+.25*tau); a=(b==0?3.4:light?1.:2.2)*exp(-tau*(b==0?4.:5.5))*smoothstep(0.,.05,tau); col=mix(vec3(1.,.93,.82),col,.25); }
+  else if(l==1){ s=R*(light?1.35:1.9); a=(light?.22:.34)*exp(-tau*1.8)*smoothstep(0.,.12,tau); }
   else { s=R*(.45+.13*tau); a=.13*smoothstep(.7,1.6,tau)*(1.-smoothstep(2.2,4.2,tau)); off=vec2(R*.12*tau, R*(.55+.1*tau)); col=mix(col,vec3(.75,.68,.7),.65); }
   v_q=q; v_c=col*a; v_l=l; v_s=float(b)*3.1;
   gl_Position=clip(u_b[b].xy+off+q*s);
@@ -152,6 +155,7 @@ export const WORD_FS = `${HEAD}
 in vec2 v_uv; in vec3 v_c; flat in float v_st; flat in vec4 v_r; out vec4 o;
 uniform sampler2D u_atlas;
 void main(){
+  if(v_st<.03){ o=vec4(v_c*texture(u_atlas,v_uv).r,0.); return; }
   // smear along the direction of travel while the wish is moving fast
   float w=v_st*v_r.z*.30, m=0.;
   for(int i=-2;i<=2;i++){ float x=clamp(v_uv.x+float(i)*.5*w, v_r.x, v_r.x+v_r.z); m+=texture(u_atlas,vec2(x,v_uv.y),v_st*1.6).r; }
@@ -187,6 +191,11 @@ vec4 path(float tau, float cyc){ // xy + brightness, visible
     vec2 p=mix(g,b.xy,u); p.x+=sin(u*9.+s*20.)*u_unit*.004;
     return vec4(p,1.,step(1.,b.w));
   }
+  if(k==4){ // star of a light shell; heavier stars drag less and droop like a willow
+    float D=3.3-3.2*i_c.x; vec2 v=vec2(cos(i_a.z),sin(i_a.z))*b.w*i_a.w*D;
+    vec2 p=b.xy+v*(1.-exp(-D*tau))/D; p.y+=.5*b.w*i_c.x*tau*tau;
+    return vec4(p,1.,step(1.,b.w));
+  }
   // k==3: small shells low over the rooftops once 2027 is lit
   float r1=hash(i_a.y*3.3+cyc*5.1), r2=hash(i_a.y*9.1+cyc*3.7), r3=hash(i_a.y*1.7+cyc*8.3);
   vec2 c=vec2(u_res.x*.5+(r1-.5)*u_spread*1.8, u_hz-u_unit*(.27+.12*r2));
@@ -196,24 +205,34 @@ vec4 path(float tau, float cyc){ // xy + brightness, visible
 }
 void main(){
   int k=int(i_a.x+.5);
-  float t0=i_b.x; if(k==1) t0+=u_b[int(i_a.y+.5)].z; if(k==2) t0+=u_b[int(i_a.y+.5)].z-i_b.y;
+  float t0=i_b.x; if(k==1||k==4) t0+=u_b[int(i_a.y+.5)].z; if(k==2) t0+=u_b[int(i_a.y+.5)].z-i_b.y;
   float tau=u_time-t0, cyc=0.;
   if(tau<0.){ gl_Position=GONE; return; }
-  if(i_b.z>0.){ cyc=floor(tau/i_b.z); tau-=cyc*i_b.z; }
+  if(i_b.z>0.&&k!=4){ cyc=floor(tau/i_b.z); tau-=cyc*i_b.z; }
   if(tau>i_b.y){ gl_Position=GONE; return; }
-  float tail=k==0?.34:(k==2?.13:(k==3?.10:.10));
-  vec4 A=path(tau,cyc), B=path(max(tau-tail,0.),cyc);
+  float tail=k==0?.34:(k==2?.13:.10), lag=0., n4=1., j4=0.;
+  if(k==4){ n4=mod(i_b.z,10.); j4=floor(i_b.z/10.); tail=i_c.y/n4; lag=tail*j4; } // long trails are drawn in bends
+  vec4 A=path(max(tau-lag,0.),cyc), B=path(max(tau-lag-tail,0.),cyc);
   if(A.w<.5){ gl_Position=GONE; return; }
   vec2 d=A.xy-B.xy; float L=length(d); d=L>.01?d/L:vec2(0.,-1.);
   vec2 n=vec2(-d.y,d.x);
   vec2 q=vec2(gl_VertexID&1, gl_VertexID>>1);
-  float w=i_c.w;
-  vec2 p=mix(B.xy-d*w,A.xy+d*w,q.x)+n*(q.y-.5)*w*2.;
+  float w=abs(i_c.w);
+  vec2 p=mix(B.xy-d*w*step(n4-1.5,j4),A.xy+d*w*step(j4,.5),q.x)+n*(q.y-.5)*w*2.;
   float u=tau/i_b.y, f=(1.-u*u); if(k==0) f*=1.9;
   if(k==1||k==3) f*=.55+.45*sin(u_time*31.+i_b.w*300.);
   if(k==2) f=.55*smoothstep(0.,.15,u);
   vec3 c=i_c.rgb; if(k==3){ float h=hash(i_a.y*2.9+cyc*6.1); c=h<.4?vec3(1.,.95,.86):(h<.75?vec3(1.,.80,.42):vec3(1.,.42,.44)); c*=1.5+3.*exp(-tau*6.); }
-  v_q=vec2(q.x,q.y*2.-1.); v_c=c*max(f,0.);
+  float along=q.x;
+  if(k==4){
+    vec3 bc=u_bc[int(i_a.y+.5)].rgb; if(i_c.w<0.) bc=vec3(1.,.90,.74);   // the ring of a saturn shell
+    float hot=exp(-tau*4.5);
+    c=mix(bc,vec3(1.,.93,.80),hot*.8)*(1.7+1.3*hot)*smoothstep(0.,.06,tau)*(i_c.w<0.?smoothstep(.12,.5,tau):1.);
+    float flick=step(.52,hash(floor(u_time*16.+i_b.w*7.)+i_b.w*91.)), late=smoothstep(.30,.62,u)*i_c.z;
+    c=mix(c,vec3(1.,.90,.70)*3.2*flick,late);                            // crackle: the stars break into glitter
+    along=1.-(j4+1.-q.x)/n4;
+  }
+  v_q=vec2(along,q.y*2.-1.); v_c=c*max(f,0.);
   gl_Position=clip(p);
 }`;
 export const STREAK_FS = `${HEAD}
@@ -266,7 +285,7 @@ void main(){
 
 // ---------- bloom ----------
 export const DOWN_FS = `${HEAD}
-in vec2 v_uv; out vec4 o; uniform sampler2D u_tex; uniform vec2 u_px; uniform float u_first;
+in vec2 v_uv; out vec4 o; uniform sampler2D u_tex; uniform vec2 u_px;
 vec3 s(float x,float y){ return min(texture(u_tex,v_uv+vec2(x,y)*u_px).rgb,vec3(12.)); }
 void main(){
   vec3 c=s(0.,0.)*.125;
@@ -287,12 +306,16 @@ void main(){
 export const OUT_FS = `${HEAD}
 in vec2 v_uv; out vec4 o;
 uniform sampler2D u_scene,u_bloom; uniform vec2 u_res; uniform float u_time,u_hz,u_fade,u_unit;
+uniform vec3 u_cam; uniform vec4 u_ring; // shake x, y, zoom; ring centre x, y, radius, push
 ${NOISE}
 vec3 at(sampler2D t,vec2 p){ return texture(t,vec2(p.x/u_res.x,1.-p.y/u_res.y)).rgb; }
 void main(){
   vec2 p=vec2(v_uv.x,1.-v_uv.y)*u_res; vec3 c;
+  vec2 pin=vec2(u_res.x*.5,u_hz); p=pin+(p-pin)/u_cam.z+u_cam.xy;
   float dy=p.y-u_hz;
-  if(dy<0.){ c=at(u_scene,p)+at(u_bloom,p)*.62; }
+  if(dy<0.){
+    if(u_ring.w>.05){ vec2 d=p-u_ring.xy; float l=max(length(d),1.), g=(l-u_ring.z)/(u_unit*.055); p-=d/l*u_ring.w*exp(-g*g); p.y=min(p.y,u_hz-1.); }
+    c=at(u_scene,p)+at(u_bloom,p)*.62; }
   else {
     float n=dy/u_unit;                         // distance towards the viewer
     float rip=vnoise(vec2(p.x*.014/(1.+n*2.),dy*.24/(1.+n*2.)-u_time*1.1))-.5;

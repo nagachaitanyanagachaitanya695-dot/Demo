@@ -1,10 +1,11 @@
 import * as SH from './shaders.js';
 import { WISHES } from './wishes.js';
 import { buildAtlas, buildDigits, buildCity, LINE } from './textures.js';
-import { T, BURSTS, PALETTE, MOON_WORDS, BURST_WORDS, FINAL_WORDS, clamp, smooth, rng } from './timeline.js';
+import { T, BURSTS, SHELLS, LOOP, PALETTE, MOON_WORDS, BURST_WORDS, FINAL_WORDS, TOTAL, encore, clamp, smooth, rng } from './timeline.js';
 
-const SCRIPTED = BURSTS.length, EXTRA = SH.NB - SCRIPTED, TYPED = 7;
-const TYPE_LEN = [0.72, 0.60, 0.48, 0.46, 0.44, 0.42, 0.42], TYPE_GAP = 0.12;
+const SCRIPTED = BURSTS.length, GUEST = SCRIPTED + SHELLS.length, EXTRA = SH.NB - GUEST, TYPED = 7;
+const FLIGHT = 0.55; // seconds a rocket climbs before it opens
+const TYPE_LEN = [0.50, 0.42, 0.34, 0.32, 0.31, 0.30, 0.30], TYPE_GAP = 0.07;
 const typeStart = TYPE_LEN.map((_, i) => T.type + TYPE_LEN.slice(0, i).reduce((a, b) => a + b + TYPE_GAP, 0));
 
 export class Scene {
@@ -104,7 +105,7 @@ export class Scene {
     const rect = [], pos = [], m = [];
     for (const o of list) {
       const w = this.words[o.i], d = dist(o) / R;
-      const at = o.typed >= 0 ? typeStart[o.typed] + TYPE_LEN[o.typed] : T.zoom - 0.05 + Math.pow(d, 0.8) * 1.75 + r() * 0.22;
+      const at = o.typed >= 0 ? typeStart[o.typed] + TYPE_LEN[o.typed] : T.zoom - 0.05 + Math.pow(d, 0.8) * 1.25 + r() * 0.18;
       this.reveal.push(at);
       rect.push(...w.rect); pos.push(o.x, o.y, w.w, w.h); m.push(at, o.typed, w.rtl ? 1 : 0, r());
     }
@@ -123,87 +124,136 @@ export class Scene {
       else if (i === SCRIPTED - 1) shells(i, [[60, 0.95], [46, 0.72], [32, 0.48], [18, 0.26]]);
       else shells(i, [[52, 0.92], [42, 0.69], [28, 0.46], [15, 0.24]]);
     });
-    for (let i = 0; i < EXTRA; i++) shells(SCRIPTED + i, [[52, 0.92], [42, 0.69], [28, 0.46], [15, 0.24]]);
+    for (let i = 0; i < EXTRA; i++) shells(GUEST + i, [[52, 0.92], [42, 0.69], [28, 0.46], [15, 0.24]]);
     this.word = this.instances([{ data: rect, size: 4 }, { data: a, size: 4 }, { data: dim, size: 2 }]);
-    this.total = MOON_WORDS + BURST_WORDS * (SCRIPTED - 2) + FINAL_WORDS;
+    if (MOON_WORDS + BURST_WORDS * (SCRIPTED - 2) + FINAL_WORDS !== TOTAL) throw new Error('The wishes no longer add up');
   }
 
   buildStreaks() {
     const r = rng(99), a = [], b = [], c = [];
     const add = (kind, idx, ang, pow, t0, life, period, col, w) => { a.push(kind, idx, ang, pow); b.push(t0, life, period, r()); c.push(...col, w); };
     const gold = [1, 0.58, 0.20], pale = [1, 0.80, 0.52];
-    for (let i = 0; i < 52; i++) { // comets fan out from behind the skyline in volleys, forever
-      const x = ((i % 26) / 25) * 2 - 1;
-      add(0, x, x * 0.55 + (r() - 0.5) * 0.12, 0.60 + r() * 0.56, T.explode + 0.35 + (i < 26 ? 0 : 1.15) + Math.abs(x) * -0.12 + r() * 0.35, 1.3, 2.3, r() < 0.75 ? gold : pale, 1.9 + r() * 1.0);
+    for (let i = 0; i < 81; i++) { // comets fan out from behind the skyline in volleys, forever
+      const x = ((i % 27) / 26) * 2 - 1, volley = Math.floor(i / 27);
+      add(0, x, x * 0.55 + (r() - 0.5) * 0.12, 0.62 + r() * 0.62, T.explode + 0.15 + volley * 0.7 - Math.abs(x) * 0.12 + r() * 0.3, 1.2, 2.1, r() < 0.75 ? gold : pale, 1.9 + r() * 1.0);
     }
-    for (let i = 0; i < SH.NB; i++) {
-      const col = i < SCRIPTED ? BURSTS[i].c : pale, last = i === SCRIPTED - 1, n = last ? 150 : i === 0 ? 90 : 46;
-      for (let j = 0; j < n; j++) add(1, i, r() * Math.PI * 2, last ? 0.5 + r() * 1.0 : 0.5 + r() * 0.62, r() * 0.05, last ? 2.2 + r() : 1.4 + r() * 1.1, 0, col.map((v) => v * 0.8 + 0.2), last ? 1.6 : 1.2);
-      if (i > 0) add(2, i, (r() - 0.5) * 0.12, 1, 0, 0.62, 0, pale, 1.5);
-    }
-    for (let s = 0; s < 8; s++) for (let j = 0; j < 70; j++) add(3, s, r() * Math.PI * 2, 0.35 + r() * 0.65, T.final + 0.7 + s * 0.455, 1.35 + r() * 0.35, 3.64, pale, 1.15);
+    BURSTS.forEach(({ c }, i) => {
+      const last = i === SCRIPTED - 1, n = last ? 170 : i === 0 ? 190 : 46;
+      for (let j = 0; j < n; j++) add(1, i, r() * Math.PI * 2, last || !i ? 0.5 + r() * 1.1 : 0.5 + r() * 0.62, r() * 0.05, last || !i ? 1.9 + r() : 1.3 + r() * 1.0, 0, c.map((v) => v * 0.8 + 0.2), last || !i ? 1.6 : 1.2);
+    });
+    SHELLS.forEach(({ style }, i) => this.shell(add, r, SCRIPTED + i, style));
+    for (let i = GUEST; i < SH.NB; i++) this.shell(add, r, i, i % 2 ? 'crackle' : 'peony');
+    for (let i = 1; i < SH.NB; i++) add(2, i, (r() - 0.5) * 0.12, 1, 0, FLIGHT, 0, pale, 1.5);
+    for (let s = 0; s < 8; s++) for (let j = 0; j < 60; j++) add(3, s, r() * Math.PI * 2, 0.35 + r() * 0.65, T.final + 0.7 + s * 0.455, 1.35 + r() * 0.35, 3.64, pale, 1.15);
     this.streak = this.instances([{ data: a, size: 4 }, { data: b, size: 4 }, { data: c, size: 4 }]);
   }
 
+  // One firework made of light. Each star: droop, trail in seconds, crackle, width.
+  shell(add, r, slot, style) {
+    const star = (ang, pow, life, [droop, trail, crackle], width, bends = 1) => { for (let j = 0; j < bends; j++) add(4, slot, ang, pow, 0, life, j * 10 + bends, [droop, trail, crackle], width); };
+    const ball = (n, size, life, look, width) => { // stars spread evenly over a sphere, seen from the ground
+      for (let i = 0; i < n; i++) { const z = 1 - (2 * (i + 0.5)) / n, q = Math.sqrt(1 - z * z), th = i * 2.39996 + r() * 0.25; star(Math.atan2(z, q * Math.cos(th)), Math.hypot(z, q * Math.cos(th)) * size * (0.96 + r() * 0.08), life * (0.85 + r() * 0.3), look, width); }
+    };
+    const hoop = (n, size, squash, life, look, width) => {
+      const tilt = (r() - 0.5) * 1.6;
+      for (let i = 0; i < n; i++) { const th = (i / n) * Math.PI * 2, x = Math.cos(th), y = Math.sin(th) * squash; star(Math.atan2(y, x) + tilt, Math.hypot(x, y) * size, life * (0.94 + r() * 0.12), look, width); }
+    };
+    if (style === 'peony') { ball(84, 1, 1.75, [0.17, 0.26, 0], 1.5); ball(30, 0.5, 1.5, [0.15, 0.18, 0], -1.3); }
+    else if (style === 'crackle') ball(110, 0.98, 2.1, [0.14, 0.09, 1], 1.35);
+    else if (style === 'ring') { hoop(46, 1, 0.42 + r() * 0.5, 1.7, [0.12, 0.24, 0], 1.6); ball(26, 0.36, 1.5, [0.12, 0.1, 0.8], 1.4); }
+    else if (style === 'saturn') { ball(64, 0.62, 1.7, [0.15, 0.22, 0], 1.5); hoop(44, 1.12, 0.30, 1.75, [0.13, 0.20, 0], -1.5); }
+    else if (style === 'willow') for (let i = 0; i < 46; i++) star((i / 46) * Math.PI * 2 + r() * 0.2, 0.45 + r() * 0.6, 2.7 + r() * 0.5, [0.46, 0.62, 0.35], 1.25, 4);
+    else for (let i = 0; i < 15; i++) star(-Math.PI / 2 + ((i + 0.5) / 15 - 0.5) * Math.PI * 1.75, 0.72 + r() * 0.42, 2.1 + r() * 0.4, [0.40, 0.46, 0], 2.1, 4); // palm
+  }
+
   // ----- layout: everything is measured in CSS pixels -----
-  layout({ w, h, top, panelTop }) {
+  // Two pictures share the screen: the typing sits between the title and the code,
+  // then both leave and the party gets everything down to the water.
+  layout({ w, h, top, panelTop, foot }) {
     this.view = { w, h, top, panelTop };
     const L = (this.L = {}), wide = w / h;
-    L.hz = Math.round(panelTop - clamp(h * 0.035, 14, 40));
+    L.typeZ = Math.min((w * 0.86) / 11.2, h * 0.075, 74, (panelTop - top) / (TYPED * LINE + 0.4)); // px per em while typing
+    L.typeY = (top + panelTop) / 2;
+
+    L.hz = Math.round(foot - clamp(h * 0.055, 12, 60));
     L.unit = clamp(Math.min(w * 1.15, h * 0.62), 220, 900);
-    L.cityH = Math.min(wide < 1 ? h * 0.165 : h * 0.21, (L.hz - top) * 0.40);
-    const roof = L.hz - L.cityH * 0.72, sky = roof - top;
-    L.sky = sky; L.roof = roof;
-    L.R = Math.min(w * 0.255, sky * 0.40);
-    L.spread = Math.min(w * 0.5, L.R * 4.5);
-    L.moonR = Math.min(w * 0.16, sky * 0.27);
-    L.moonY = top + sky * 0.46;
-    L.typeZ = Math.min((w * 0.86) / 11.2, h * 0.075, 74);          // px per em while typing
-    L.typeY = top + (L.hz - top) * 0.46;
-    const dh = Math.min((w * 0.93) / 3.32, sky * 0.62), dw = dh * 3.32;
-    L.digits = [(w - dw) / 2, top + sky * 0.43 - dh / 2, dw, dh];
+    L.cityH = Math.min(wide < 1 ? h * 0.165 : h * 0.21, L.hz * 0.34);
+    L.roof = L.hz - L.cityH * 0.72;
+    L.sky0 = h * 0.02; L.sky = L.roof - L.sky0;
+    L.R = Math.min(w * 0.275, L.sky * 0.31);
+    L.spread = Math.min(w * 0.47, L.R * 4.2);
+    L.moonR = Math.min(w * 0.205, L.sky * 0.25);
+    const at = (b) => [w / 2 + b.x * L.spread * (wide < 1 ? 0.86 : 1), L.sky0 + L.sky * b.y];
+    L.at = at;
+    const room = L.roof - top, dh = Math.min((w * 0.93) / 3.32, room * 0.62), dw = dh * 3.32;
+    L.digits = [(w - dw) / 2, top + room * 0.44 - dh / 2, dw, dh];
     BURSTS.forEach((b, i) => {
-      this.bursts.set([w / 2 + b.x * L.spread * (1 - 0.18 * (wide < 1)), top + sky * (b.y * 0.92 + 0.02), T.explode + b.at, L.R * b.r], i * 4);
+      this.bursts.set([...at(b), T.explode + b.at, L.R * b.r], i * 4);
       this.colors.set([...b.c, b.heart ? 1 : 0], i * 4);
     });
-    this.bursts.set([w / 2, L.moonY], 0);
+    L.moonY = this.bursts[1];
     this.bursts[(SCRIPTED - 1) * 4 + 1] = L.digits[1] + dh / 2;
-    for (let i = SCRIPTED; i < SH.NB; i++) this.bursts[i * 4 + 3] = 0;
-    const gl = this.gl, dpr = this.dpr();
+    this.clearGuests();
+    const gl = this.gl, dpr = Math.min(window.devicePixelRatio || 1, 2);
     [this.digitTex, this.cityTex].forEach((t) => t && gl.deleteTexture(t));
     this.digitTex = this.texture(buildDigits(dw, dh, dpr), gl.RGBA8, gl.RGBA, true);
     this.cityTex = this.texture(buildCity(w, L.cityH, dpr), gl.RGBA8, gl.RGBA, true);
     this.resize();
   }
-  dpr() { return Math.min(window.devicePixelRatio || 1, 2); }
+  clearGuests() { for (let i = GUEST; i < SH.NB; i++) this.bursts[i * 4 + 3] = 0; }
+  // Sharp enough for a phone, but never more pixels than a laptop's graphics can fill at full speed.
+  dpr() { const { w, h } = this.view; return Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(3.0e6 / (w * h))); }
   resize() {
     const gl = this.gl, { w, h } = this.view, k = this.dpr() * this.quality;
     const W = Math.max(2, Math.round(w * k)), H = Math.max(2, Math.round(h * k));
     this.el.width = W; this.el.height = H;
     for (const t of this.targets || []) { gl.deleteTexture(t.t); gl.deleteFramebuffer(t.f); }
     this.targets = [this.target(W, H)];
+    if (this.glow) { gl.deleteTexture(this.glow.t); gl.deleteFramebuffer(this.glow.f); }
+    this.glow = this.target(Math.max(2, W >> 2), Math.max(2, H >> 2));
     for (let i = 1, a = W, b = H; i <= 6; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); this.targets.push(this.target(a, b)); }
   }
   setQuality(q) { this.quality = q; this.resize(); }
 
+  // Draw the busiest moments once, unseen: the graphics driver prepares everything now instead of
+  // stuttering when the moon bursts, and the time it takes tells us how sharp we can afford to be.
+  warm() {
+    const gl = this.gl, px = new Uint8Array(4);
+    const time = (t) => { const a = performance.now(); this.render(t); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - a; };
+    for (const t of [T.zoom + 1, T.explode + 0.4, T.final + 0.5]) if (time(t) > 400) break;
+    const ms = Math.min(time(T.final - 0.3), time(T.final - 0.2));
+    if (ms > 11) this.setQuality(clamp(Math.sqrt(11 / ms), 0.5, 1));
+    this.render(0);
+  }
+
   // A visitor's own firework: a rocket climbs from the city, then opens where they tapped.
   launch(x, y, t) {
-    const i = SCRIPTED + (this.extra++ % EXTRA), L = this.L;
-    this.bursts.set([x, Math.min(y, L.hz - L.unit * 0.12), t + 0.62, L.R * (0.85 + Math.random() * 0.4)], i * 4);
+    const i = GUEST + (this.extra++ % EXTRA), L = this.L;
+    this.bursts.set([x, Math.min(y, L.hz - L.unit * 0.12), t + FLIGHT, L.R * (0.85 + Math.random() * 0.4)], i * 4);
     this.colors.set([...PALETTE[this.extra % PALETTE.length], 0], i * 4);
+  }
+
+  // The shells of light follow the script once, then keep going up for as long as anyone watches.
+  schedule(t) {
+    const L = this.L, again = T.final + 0.9;
+    SHELLS.forEach((s, k) => {
+      const off = again + (k / SHELLS.length) * LOOP, lap = Math.floor((t + FLIGHT + 0.05 - off) / LOOP), i = SCRIPTED + k;
+      const b = lap < 0 ? s : encore(k, lap), at = lap < 0 ? T.explode + s.at : off + lap * LOOP;
+      this.bursts.set([...L.at(b), at, L.R * b.r], i * 4);
+      this.colors.set([...b.c, 0], i * 4);
+    });
   }
 
   counts(t) {
     let n = 0;
     for (const at of this.reveal) if (t >= at) n++;
-    const langs = Math.min(60, n);
-    BURSTS.forEach((b, i) => { if (i) n += Math.round((i === SCRIPTED - 1 ? FINAL_WORDS : BURST_WORDS) * smooth(0, 0.28, t - T.explode - b.at)); });
-    return { langs, n };
+    return { langs: Math.min(60, n), n: Math.round(n + (TOTAL - n) * smooth(T.load, T.load + 0.95, t)) };
   }
 
   // ----- one frame -----
   render(t) {
     const gl = this.gl, { w, h, top } = this.view, L = this.L;
+    this.schedule(t);
     // typing
     const typed = new Float32Array(TYPED); let line = 0, caret = null;
     for (let i = 0; i < TYPED; i++) {
@@ -215,19 +265,28 @@ export class Scene {
     // camera
     const z = smooth(T.zoom, T.zoomEnd, t), zoomK = 1 - Math.pow(1 - z, 1.6);
     const z1 = L.moonR / this.moonR, ppe = Math.exp(Math.log(L.typeZ) * (1 - zoomK) + Math.log(z1) * zoomK);
-    const focus = (line - 3) * LINE, my = (L.typeY - focus * ppe) * (1 - zoomK) + L.moonY * zoomK;
+    const focus = (line - 3) * LINE, clear = smooth(T.clear, T.clear + 0.75, t), my = (L.typeY - focus * ppe) * (1 - zoomK) + (L.typeY + (L.moonY - L.typeY) * clear) * zoomK;
     const squeeze = 1 - 0.16 * smooth(T.explode - 0.35, T.explode + 0.05, t);
     const moonA = 1 - smooth(T.explode, T.explode + 0.12, t);
-    const cityIn = 1 - Math.pow(1 - smooth(T.zoom + 0.5, T.zoomEnd + 0.1, t), 2);
+    const cityIn = 1 - Math.pow(1 - smooth(T.clear + 0.2, T.clear + 0.95, t), 2);
     const drop = (1 - cityIn) * (h - L.hz + L.cityH + 40), hz = L.hz + drop;
     // light the bursts throw on the city and haze
     const amb = [0, 0, 0];
     for (let i = 0; i < SH.NB; i++) {
       const tau = t - this.bursts[i * 4 + 2]; if (tau < 0 || tau > 4 || !this.bursts[i * 4 + 3]) continue;
-      const e = (Math.exp(-tau * 1.5) + 0.8 * Math.exp(-tau * 9)) * smooth(0, 0.1, tau) * (i === 0 || i === SCRIPTED - 1 ? 1.1 : 0.7);
+      const e = (Math.exp(-tau * 1.5) + 0.8 * Math.exp(-tau * 9)) * smooth(0, 0.1, tau) * (i === 0 || i === SCRIPTED - 1 ? 1.1 : i >= SCRIPTED && i < GUEST ? 0.28 : 0.55);
       for (let c = 0; c < 3; c++) amb[c] += this.colors[i * 4 + c] * e;
     }
-    const party = smooth(T.explode + 0.2, T.explode + 2.4, t);
+    const glare = 1 / (1 + 0.55 * Math.max(...amb)); for (let c = 0; c < 3; c++) amb[c] *= glare; // many at once must not fog the sky
+    const party = smooth(T.explode + 0.1, T.explode + 1.8, t);
+    // the big ones shake the camera and send a ring through the air
+    let punch = 0, ring = [0, 0, 0, 0];
+    if (!this.calm) BURSTS.forEach((b, i) => {
+      const tau = t - T.explode - b.at; if (tau < 0 || tau > 1.4) return;
+      const big = i === 0 ? 1 : i === SCRIPTED - 1 ? 0.7 : b.heart ? 0.3 : 0.1;
+      punch += big * Math.exp(-tau * 5) * smooth(0, 0.05, tau);
+      if (big > 0.5) ring = [this.bursts[i * 4], this.bursts[i * 4 + 1], L.unit * 1.7 * (1 - Math.exp(-2.4 * tau)), big * L.unit * 0.05 * Math.exp(-3 * tau) * smooth(0, 0.08, tau)];
+    });
 
     const use = (p) => {
       gl.useProgram(p.pr);
@@ -247,16 +306,19 @@ export class Scene {
     const into = (o) => { gl.bindFramebuffer(gl.FRAMEBUFFER, o ? o.f : null); gl.viewport(0, 0, o ? o.w : this.el.width, o ? o.h : this.el.height); };
 
     const [scene, ...chain] = this.targets;
-    into(scene); gl.disable(gl.BLEND);
-    let u = use(this.p.sky); gl.uniform1f(u.u_sky, L.unit); gl.uniform1f(u.u_redGlow, party); full();
-
+    into(this.glow); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     if (t > T.explode) { use(this.p.glow); quad(SH.NB * 3); }
+
+    into(scene); gl.disable(gl.BLEND);
+    let u = use(this.p.sky); tex(0, this.glow.t, u.u_glow); gl.uniform1f(u.u_sky, L.unit); gl.uniform1f(u.u_redGlow, party); full();
+
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     if (t > T.explode - 1) { u = use(this.p.streak); gl.uniform1f(u.u_spread, L.spread); quads(this.streak); }
     if (moonA > 0) {
       u = use(this.p.moon); tex(0, this.atlas, u.u_atlas);
       gl.uniform4f(u.u_moon, w / 2, my, ppe, squeeze); gl.uniform1fv(u.u_typed, typed);
-      gl.uniform1f(u.u_gold, smooth(T.zoom + 0.7, T.zoomEnd, t)); gl.uniform1f(u.u_alpha, moonA); gl.uniform1f(u.u_top, top);
+      gl.uniform1f(u.u_gold, smooth(T.zoom + 0.7, T.zoomEnd, t)); gl.uniform1f(u.u_alpha, moonA); gl.uniform1f(u.u_top, top * (1 - clear) - 60 * clear);
       quads(this.moon);
     }
     if (t > T.explode) { u = use(this.p.word); tex(0, this.atlas, u.u_atlas); quads(this.word); }
@@ -273,7 +335,8 @@ export class Scene {
     for (let i = chain.length - 1; i > 0; i--) { into(chain[i - 1]); tex(0, chain[i].t, u.u_tex); gl.uniform2f(u.u_px, 1 / chain[i].w, 1 / chain[i].h); gl.uniform1f(u.u_gain, 0.62); full(); }
 
     gl.disable(gl.BLEND); into(null);
-    u = use(this.p.out); tex(0, scene.t, u.u_scene); tex(1, chain[0].t, u.u_bloom); gl.uniform1f(u.u_fade, smooth(0, 0.4, t)); full();
+    u = use(this.p.out); tex(0, scene.t, u.u_scene); tex(1, chain[0].t, u.u_bloom); gl.uniform1f(u.u_fade, smooth(0, 0.25, t));
+    gl.uniform3f(u.u_cam, punch * L.unit * 0.010 * Math.sin(t * 53), punch * L.unit * 0.010 * Math.cos(t * 41), 1 + 0.045 * punch); gl.uniform4fv(u.u_ring, ring); full();
     gl.activeTexture(gl.TEXTURE0);
 
     // the caret is drawn by the page, on top of the canvas
